@@ -1,4 +1,4 @@
-package com.gautam.ratelimiter;
+package com.gautam.ratelimiter.ratelimiter;
 
 public interface RateLimiter {
 	String getName();

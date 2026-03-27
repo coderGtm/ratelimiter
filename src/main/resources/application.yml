@@ -1,0 +1,19 @@
+rate-limiter:
+    algorithm: TOKEN_BUCKET
+
+    limits:
+        global:
+            requests-per-second: 1000
+        per-user:
+            requests-per-second: 100
+        per-ip:
+            requests-per-second: 100
+
+spring:
+    application:
+        name: custom-rate-limiter
+
+logging:
+    level:
+        root: INFO
+        '[com.gautam.ratelimiter]': DEBUG

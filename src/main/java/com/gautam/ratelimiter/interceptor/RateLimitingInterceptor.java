@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class RateLimitInterceptor implements HandlerInterceptor {
+public class RateLimitingInterceptor implements HandlerInterceptor {
 	
 	private final AdaptiveRateLimiter adaptiveRateLimiter;
 	private final ObjectMapper objectMapper;

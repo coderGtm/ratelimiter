@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 
 import com.gautam.ratelimiter.ratelimiter.RateLimiterFactory.Algorithm;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 public class AdaptiveRateLimiter {
 	private final RateLimiterFactory factory;
 	private final RateLimiterConfig config;
+	private final MeterRegistry meterRegistry;
 
 	private RateLimiter globalLimiter;
 
@@ -53,8 +56,10 @@ public class AdaptiveRateLimiter {
 		// Layer 1. Check global limit.
 		if (!globalLimiter.allowRequest()) {
 			log.warn("Rate limit exceeded: GLOBAL");
+			count("global", "blocked");
 			return false;
 		}
+		count("global", "allowed");
 
 		// LAYER 2. Check per-user limit (if authenticated)
 		if (user != null) {
@@ -69,8 +74,10 @@ public class AdaptiveRateLimiter {
 
 			if (!userLimiter.allowRequest()) {
 				log.warn("Rate limit exceeded: USER_{}", username);
+				count("user", "blocked");
 				return false;
 			}
+			count("user", "allowed");
 		}
 
 		// LAYER 3. Check per-IP limit
@@ -85,10 +92,21 @@ public class AdaptiveRateLimiter {
 
 		if (!ipLimiter.allowRequest()) {
 			log.warn("Rate limit exceeded: IP_{}", clientIp);
+			count("ip", "blocked");
 			return false;
 		}
+		count("ip", "allowed");
 
 		return true;
+	}
+
+	private void count(String layer, String result) {
+		Counter.builder("ratelimiter.requests")
+			.tag("layer", layer)
+			.tag("result", result)
+			.tag("algorithm", config.getAlgorithm())
+			.register(meterRegistry)
+			.increment();
 	}
 
 	private String extractClientIp(HttpServletRequest request) {

@@ -1,5 +1,6 @@
 package com.gautam.ratelimiter.interceptor;
 
+import java.security.Principal;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -27,11 +28,13 @@ public class RateLimitingInterceptor implements HandlerInterceptor {
 							HttpServletResponse response,
 							Object handler) throws Exception {
 		
-		if (!adaptiveRateLimiter.tryConsume(request, request.getUserPrincipal())) {
+		Principal user = resolveUser(request);
+
+		if (!adaptiveRateLimiter.tryConsume(request, user)) {
 			return sendRateLimitExceeded(request, response);
 		}
 
-		int remaining = adaptiveRateLimiter.getRemainingPermits(request, request.getUserPrincipal());
+		int remaining = adaptiveRateLimiter.getRemainingPermits(request, user);
 		response.addHeader("X-RateLimit-Remaining", String.valueOf(remaining));
 
 		return true;
@@ -57,5 +60,23 @@ public class RateLimitingInterceptor implements HandlerInterceptor {
 		log.warn("Rate limit exceeded for request: {} {}", request.getMethod(), request.getRequestURI());
 
 		return false;
+	}
+
+	/**
+	 * Resolves user identity from Spring Security principal first,
+	 * falling back to X-User-Id header (set by API gateways after authentication).
+	 */
+	private Principal resolveUser(HttpServletRequest request) {
+		Principal principal = request.getUserPrincipal();
+		if (principal != null) {
+			return principal;
+		}
+
+		String userId = request.getHeader("X-User-Id");
+		if (userId != null && !userId.isBlank()) {
+			return () -> userId;
+		}
+
+		return null;
 	}
 }

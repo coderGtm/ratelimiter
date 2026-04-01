@@ -1,0 +1,273 @@
+{
+  "title": "Rate Limiter Dashboard",
+  "uid": "rate-limiter-main",
+  "schemaVersion": 36,
+  "version": 2,
+  "refresh": "5s",
+  "time": { "from": "now-5m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Allowed / sec",
+      "description": "Current request throughput being allowed across all layers",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(rate(ratelimiter_requests_total{result=\"allowed\", layer=\"ip\"}[30s]))",
+          "legendFormat": ""
+        }
+      ],
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": { "mode": "fixed", "fixedColor": "green" }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Blocked / sec",
+      "description": "Current rate of requests being rejected by any layer",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(rate(ratelimiter_requests_total{result=\"blocked\"}[30s]))",
+          "legendFormat": ""
+        }
+      ],
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": { "mode": "fixed", "fixedColor": "red" }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Block Rate %",
+      "description": "Percentage of incoming requests being blocked right now",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(rate(ratelimiter_requests_total{result=\"blocked\"}[30s])) / clamp_min(sum(rate(ratelimiter_requests_total{result=\"blocked\"}[30s])) + sum(rate(ratelimiter_requests_total{result=\"allowed\", layer=\"ip\"}[30s])), 0.001) * 100",
+          "legendFormat": ""
+        }
+      ],
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 10 },
+              { "color": "red", "value": 50 }
+            ]
+          },
+          "color": { "mode": "thresholds" }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Total Requests",
+      "description": "Total requests processed since app start",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(ratelimiter_requests_total{layer=\"global\"})",
+          "legendFormat": ""
+        }
+      ],
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": { "mode": "fixed", "fixedColor": "blue" }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Request Rate — Allowed vs Blocked",
+      "description": "Overall allowed and blocked requests per second over time",
+      "gridPos": { "x": 0, "y": 4, "w": 24, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(ratelimiter_requests_total{result=\"allowed\", layer=\"ip\"}[30s]))",
+          "legendFormat": "Allowed/s"
+        },
+        {
+          "expr": "sum(rate(ratelimiter_requests_total{result=\"blocked\"}[30s]))",
+          "legendFormat": "Blocked/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "fillOpacity": 15, "lineWidth": 2 }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Allowed/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Blocked/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Global Layer",
+      "description": "Allowed vs blocked at the global rate limit (shared across all clients)",
+      "gridPos": { "x": 0, "y": 12, "w": 8, "h": 7 },
+      "targets": [
+        {
+          "expr": "rate(ratelimiter_requests_total{layer=\"global\", result=\"allowed\"}[30s])",
+          "legendFormat": "Allowed/s"
+        },
+        {
+          "expr": "rate(ratelimiter_requests_total{layer=\"global\", result=\"blocked\"}[30s])",
+          "legendFormat": "Blocked/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "fillOpacity": 10, "lineWidth": 2 }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Allowed/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Blocked/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Per-User Layer",
+      "description": "Allowed vs blocked at the per-user rate limit (authenticated users only)",
+      "gridPos": { "x": 8, "y": 12, "w": 8, "h": 7 },
+      "targets": [
+        {
+          "expr": "rate(ratelimiter_requests_total{layer=\"user\", result=\"allowed\"}[30s])",
+          "legendFormat": "Allowed/s"
+        },
+        {
+          "expr": "rate(ratelimiter_requests_total{layer=\"user\", result=\"blocked\"}[30s])",
+          "legendFormat": "Blocked/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "fillOpacity": 10, "lineWidth": 2 },
+          "noValue": "No authenticated traffic"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Allowed/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Blocked/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Per-IP Layer",
+      "description": "Allowed vs blocked at the per-IP rate limit",
+      "gridPos": { "x": 16, "y": 12, "w": 8, "h": 7 },
+      "targets": [
+        {
+          "expr": "rate(ratelimiter_requests_total{layer=\"ip\", result=\"allowed\"}[30s])",
+          "legendFormat": "Allowed/s"
+        },
+        {
+          "expr": "rate(ratelimiter_requests_total{layer=\"ip\", result=\"blocked\"}[30s])",
+          "legendFormat": "Blocked/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "fillOpacity": 10, "lineWidth": 2 }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Allowed/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Blocked/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Which Layer is Blocking?",
+      "description": "Stacked view showing which layer (global, user, ip) is responsible for rejections",
+      "gridPos": { "x": 0, "y": 19, "w": 24, "h": 7 },
+      "targets": [
+        {
+          "expr": "rate(ratelimiter_requests_total{result=\"blocked\", layer=\"global\"}[30s])",
+          "legendFormat": "Global blocked/s"
+        },
+        {
+          "expr": "rate(ratelimiter_requests_total{result=\"blocked\", layer=\"user\"}[30s])",
+          "legendFormat": "User blocked/s"
+        },
+        {
+          "expr": "rate(ratelimiter_requests_total{result=\"blocked\", layer=\"ip\"}[30s])",
+          "legendFormat": "IP blocked/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "fillOpacity": 60, "lineWidth": 1, "stacking": { "mode": "normal" } }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Global blocked/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "User blocked/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "IP blocked/s" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,22 +1,21 @@
 package com.gautam.ratelimiter.ratelimiter;
 
 import java.security.Principal;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Component;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.gautam.ratelimiter.ratelimiter.RateLimiterFactory.Algorithm;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class AdaptiveRateLimiter {
 	private final RateLimiterFactory factory;
 	private final RateLimiterConfig config;
@@ -24,11 +23,24 @@ public class AdaptiveRateLimiter {
 
 	private RateLimiter globalLimiter;
 
-	private final ConcurrentMap<String, RateLimiter> userLimiters = new ConcurrentHashMap<>();
-
-	private final ConcurrentMap<String, RateLimiter> ipLimiters = new ConcurrentHashMap<>();
+	private final Cache<String, RateLimiter> userLimiters;
+	private final Cache<String, RateLimiter> ipLimiters;
 
 	private volatile boolean initialized = false;
+
+	public AdaptiveRateLimiter(RateLimiterFactory factory, RateLimiterConfig config, MeterRegistry meterRegistry) {
+		this.factory = factory;
+		this.config = config;
+		this.meterRegistry = meterRegistry;
+		this.userLimiters = Caffeine.newBuilder()
+			.expireAfterAccess(5, TimeUnit.MINUTES)
+			.maximumSize(10_000)
+			.build();
+		this.ipLimiters = Caffeine.newBuilder()
+			.expireAfterAccess(5, TimeUnit.MINUTES)
+			.maximumSize(50_000)
+			.build();
+	}
 
 	private void ensureInitialized() {
 		if (!initialized) {
@@ -64,7 +76,7 @@ public class AdaptiveRateLimiter {
 		// LAYER 2. Check per-user limit (if authenticated)
 		if (user != null) {
 			String username = user.getName();
-			RateLimiter userLimiter = userLimiters.computeIfAbsent(username, key ->
+			RateLimiter userLimiter = userLimiters.get(username, key ->
 				factory.create(
 					"USER_" + key,
 					config.getAlgorithm(), 
@@ -82,7 +94,7 @@ public class AdaptiveRateLimiter {
 
 		// LAYER 3. Check per-IP limit
 		String clientIp = extractClientIp(request);
-		RateLimiter ipLimiter = ipLimiters.computeIfAbsent(clientIp, key ->
+		RateLimiter ipLimiter = ipLimiters.get(clientIp, key ->
 			factory.create(
 				"IP_" + clientIp,
 				config.getAlgorithm(), 
@@ -110,7 +122,7 @@ public class AdaptiveRateLimiter {
 	}
 
 	private String extractClientIp(HttpServletRequest request) {
-		String xForwardedFor = request.getHeader("X-Forwared-For");
+		String xForwardedFor = request.getHeader("X-Forwarded-For");
 		if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
 			// Format: client, proxy1, proxy2
 			return xForwardedFor.split(",")[0].trim();
@@ -131,7 +143,7 @@ public class AdaptiveRateLimiter {
 
 		int userRemaining = Integer.MAX_VALUE;
 		if (user != null) {
-			RateLimiter userLimiter = userLimiters.get(user.getName());
+			RateLimiter userLimiter = userLimiters.getIfPresent(user.getName());
 			if (userLimiter != null) {
 				userRemaining = userLimiter.getRemainingPermits();
 			}
@@ -139,7 +151,7 @@ public class AdaptiveRateLimiter {
 
 		String clientIp = extractClientIp(request);
 		int ipRemaining = Integer.MAX_VALUE;
-		RateLimiter ipLimiter = ipLimiters.get(clientIp);
+		RateLimiter ipLimiter = ipLimiters.getIfPresent(clientIp);
 		if (ipLimiter != null) {
 			ipRemaining = ipLimiter.getRemainingPermits();
 		}

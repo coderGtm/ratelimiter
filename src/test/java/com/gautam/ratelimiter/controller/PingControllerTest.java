@@ -10,6 +10,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
+/**
+ * Integration tests for {@link PingController}.
+ *
+ * <p>Verifies that both the rate-limited ({@code /api/ping}) and the
+ * unrestricted ({@code /api/public/ping}) endpoints return the expected
+ * JSON body and HTTP status.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 class PingControllerTest {
@@ -17,6 +24,7 @@ class PingControllerTest {
 	@Autowired
 	private MockMvc mockMvc;
 
+	/** Rate-limited ping returns HTTP 200 with {@code status: "ok"} and a timestamp. */
 	@Test
 	void pingReturnsOk() throws Exception {
 		mockMvc.perform(get("/api/ping"))
@@ -25,6 +33,7 @@ class PingControllerTest {
 			.andExpect(jsonPath("$.timestamp").exists());
 	}
 
+	/** Public (unrestricted) ping returns HTTP 200 with {@code status: "ok"}. */
 	@Test
 	void publicPingReturnsOk() throws Exception {
 		mockMvc.perform(get("/api/public/ping"))
@@ -32,6 +41,7 @@ class PingControllerTest {
 			.andExpect(jsonPath("$.status").value("ok"));
 	}
 
+	/** Rate-limited ping response includes the {@code X-RateLimit-Remaining} header. */
 	@Test
 	void pingIncludesRateLimitHeader() throws Exception {
 		mockMvc.perform(get("/api/ping"))

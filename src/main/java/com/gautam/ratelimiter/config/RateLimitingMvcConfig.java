@@ -19,8 +19,8 @@ public class RateLimitingMvcConfig implements WebMvcConfigurer {
 		registry.addInterceptor(rateLimitingInterceptor)
 		.addPathPatterns("/api/**")
 		.excludePathPatterns(
-			"/api/public/ping",
-			"/api/admin/metrics"
+			"/api/public/**",
+			"/api/admin/**"
 		);
 	}
 }

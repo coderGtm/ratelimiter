@@ -1,7 +1,11 @@
 services:
 
-  # Run your Spring Boot app separately (e.g. from IDE or ./mvnw spring-boot:run)
-  # Prometheus will scrape it at host.docker.internal:8080
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    networks:
+      - monitoring
 
   prometheus:
     image: prom/prometheus:latest
@@ -11,6 +15,8 @@ services:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
     networks:
       - monitoring
+    depends_on:
+      - app
 
   grafana:
     image: grafana/grafana:latest
